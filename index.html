@@ -1,0 +1,147 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event 3D Studio｜記者會場地規劃</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#192c38;background:#edf1f3}header,nav,label,.line{display:flex;align-items:center;gap:10px}header{height:68px;padding:0 24px;background:white;border-bottom:1px solid #dce2e5}header b{font-size:19px;letter-spacing:-.7px}svg{vertical-align:middle}button,.file{font:600 14px system-ui;color:inherit;background:white;border:1px solid #d6dee1;border-radius:9px;padding:10px 14px;cursor:pointer}button:hover,.file:hover{background:#e2f4f0}#save,.on,.on:hover{background:#086b60;color:white;border-color:#086b60}#save{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 322px;height:calc(100dvh - 68px)}section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#fafcfd,#dce4e7)}canvas{touch-action:none;display:block}nav{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:white;padding:4px;border-radius:12px;box-shadow:0 3px 15px #23394314;gap:1px;white-space:nowrap}nav button{border:0;padding:9px 15px}aside{padding:22px;background:white;overflow:auto}h2{font-size:19px;margin:0}h3{font-size:15px;margin:0 0 14px}.line,label{justify-content:space-between}label{font-size:14px;margin:11px 0}input{accent-color:#086b60;cursor:pointer}input[type=range]{width:45%;margin-left:auto}output{min-width:54px;text-align:right;font-variant-numeric:tabular-nums}hr{border:0;border-top:1px solid #e2e7e8;margin:19px 0}small,#info{color:#526674;font-size:13px}.file{justify-content:center;border-style:dashed;color:#086b60}#tools{position:absolute;right:16px;bottom:18px;display:flex;gap:4px}#tools button{font-size:19px;padding:7px;width:40px}#info{position:absolute;left:18px;bottom:24px;pointer-events:none}#photo{position:absolute;left:12px;top:75px;width:26%;border:4px solid white;cursor:zoom-in}#photo.big{width:90%;max-height:70%;object-fit:contain;background:white;cursor:zoom-out}#count{color:#086b60}#reset{font-size:13px;padding:6px 10px}#warn{position:absolute;top:35%;padding:20px}#design{display:block;width:100%;border-radius:6px;height:75px;object-fit:contain;background:#eef3f4}
+@media(max-width:760px){header{height:56px;padding:0 12px}header b{font-size:16px}header small{display:none}main{height:calc(100dvh - 56px);grid-template-columns:100%;grid-template-rows:51% 49%}aside{padding:15px 20px}nav{top:9px}nav button{padding:7px 12px}#tools{bottom:8px;right:8px}#info{left:10px;bottom:15px;font-size:12px}#save{padding:8px 10px}input[type=range]{width:52%}}
+</style>
+<header><svg width="31" height="34" viewBox="0 0 32 34" fill="#086b60"><path d="M1 9 16 1 31 9 16 17ZM1 12 14.5 19V33L1 25Z"/><path fill="#e78b42" d="M17.5 19 31 12V25L17.5 33Z"/></svg><b>Event 3D Studio</b><small>／　記者會場地規劃</small><button id="save">↓　匯出 PNG</button></header>
+<main><section id="view"><nav id="views"><button class="on">全景</button><button>正面</button><button>側面</button><button>俯視</button></nav>
+<div id="warn">正在載入 3D 場地…</div><img hidden id="photo" alt="現場照片"><div id="info">拖曳旋轉 · 雙指或滾輪縮放</div><div id="tools"><button id="minus" aria-label="縮小">−</button><button id="plus" aria-label="放大">＋</button><button id="home" aria-label="重設視角">⌂</button></div></section>
+<aside><div class="line"><h2>場地設定</h2><button id="reset">還原示範</button></div><hr>
+<h3>舞台與背板</h3><div id="stage"></div>
+<img id="design" alt="背板預覽"><label class="file">＋　套用背板設計稿<input type="file" accept="image/*" id="art" hidden></label>
+<small id="ratio"></small><hr><div class="line"><b>觀眾席</b><b id="count"></b></div><div id="chairs"></div>
+<label>前排長桌<input type="checkbox" id="tables" checked></label><hr>
+<h3>燈光與場景</h3><div id="light"></div><label>顯示 1 m 格線<input type="checkbox" id="grid" checked></label>
+<label class="file">＋　加入現場參考照<input type="file" accept="image/*" id="ref" hidden></label><button hidden id="clear">移除參考照</button><p><small>圖片僅在此頁使用，重新整理後清除。參考照可點選放大，不會出現在匯出圖中。</small></p></aside></main>
+<dialog id="out" style="width:min(94vw,800px);border:none;border-radius:14px;color:#192c38"><div class="line"><b>PNG 預覽</b><button onclick="this.closest('dialog').close()">關閉</button></div><img alt="場地輸出圖" id="png" style="width:100%;max-height:65dvh;object-fit:contain;margin:12px 0"><div class="line"><small>手機也可長按圖片儲存</small><a download="event-3d.png" id="download" style="color:#086b60">下載 PNG</a></div></dialog><script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script><script>
+const $=id=>document.getElementById(id),T=window.THREE,V=$('view'),p={},initial={};
+$('warn').textContent='無法啟動 3D，請確認瀏覽器支援 WebGL 並重新整理。';
+function renderer(){
+ const canvas=document.createElement('canvas');
+ if(canvas.getContext('webgl2',{antialias:true,alpha:true,preserveDrawingBuffer:true}))return new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+ const g=canvas.getContext('2d');let ratio=1;
+ return {domElement:canvas,shadowMap:{},setPixelRatio(v){ratio=v},setSize(w,h,css=true){
+ canvas.width=w*ratio;canvas.height=h*ratio;if(css){canvas.style.width=w+'px';canvas.style.height=h+'px'}},
+ render(scene,camera){
+ camera.updateMatrixWorld();model.updateMatrixWorld();
+ const w=canvas.width,h=canvas.height,faces=[],eye=camera.position;
+ g.clearRect(0,0,w,h);if(scene.background){g.fillStyle='#edf1f3';g.fillRect(0,0,w,h)}
+ function project(x,y,z){
+ let v=new T.Vector3(x,y,z).project(camera);return [(1+v.x)*w/2,(1-v.y)*h/2]}
+ function path(pts){g.beginPath();pts.forEach(q=>g.lineTo(...q));g.closePath()}
+ function cube(m,color){
+ let [a,b,c,x,y,z]=[0,5,10,12,13,14].map(i=>m.elements[i]);
+ let points=Array.from({length:8},(_,i)=>project(x+((i&1)-.5)*a,y+((i>>1&1)-.5)*b,z+((i>>2)-.5)*c));
+ let depth=(x-eye.x)*Math.sin(az)*Math.cos(tilt)+(y-eye.y)*Math.sin(tilt)+(z-eye.z)*Math.cos(az)*Math.cos(tilt);
+ if(color===0xdce1df){
+ path([2,3,7,6].map(i=>points[i]));g.fillStyle='#d6deda';g.fill();
+ if(lines.visible){g.strokeStyle='#bac8c7';g.lineWidth=ratio*.65;let pos=lines.geometry.attributes.position;g.beginPath();for(let i=0;i<pos.count;i+=2){g.moveTo(...project(pos.getX(i),0,pos.getZ(i)+focus));g.lineTo(...project(pos.getX(i+1),0,pos.getZ(i+1)+focus))}g.stroke()}return}
+ function face(ids,k,offset,art=false){faces.push({depth:depth+offset+(color===0x087c82||color===0xf9faf5&&y>1?2:0),pts:ids.map(i=>points[i]),color:new T.Color(color??0x203449).multiplyScalar(k*(.62+sun.intensity*.19)).getStyle(),art})}
+ if(eye.y>y+b/2)face([2,3,7,6],1.08,b/2*Math.sin(tilt));else if(eye.y<y-b/2)face([0,1,5,4],.56,0);
+ if(eye.x>x+a/2)face([1,3,7,5],.64,a/2*Math.abs(Math.sin(az)));else if(eye.x<x-a/2)face([0,2,6,4],.86,a/2*Math.abs(Math.sin(az)));
+ if(eye.z>z+c/2)face([6,7,5,4],.91,c/2*Math.abs(Math.cos(az))*Math.cos(tilt),color===null);
+ else if(eye.z<z-c/2)face([2,3,1,0],.71,c/2*Math.abs(Math.cos(az))*Math.cos(tilt))
+ }
+ for(let obj of model.children){if(obj.isInstancedMesh){let m=new T.Matrix4();for(let i=0;i<obj.count;i++){obj.getMatrixAt(i,m);cube(m,obj.material.color.getHex())}}else cube(obj.matrixWorld,null)}
+ for(let {pts,color,art} of faces.sort((a,b)=>a.depth-b.depth)){
+ path(pts);g.fillStyle=color;g.fill();
+ if(art){
+ const at=(u,v)=>project((u-.5)*p.w,p.h+(1-v)*p.b,.079);
+ g.save();g.clip();
+ for(let i=0;i<48;i++){let u=i/48,[x,y]=at(u,0),[X,Y]=at(u+1/48,0),[A,B]=at(u,1);
+ g.save();g.transform(X-x,Y-y,A-x,B-y,x,y);g.drawImage(texCanvas,u*texCanvas.width,0,texCanvas.width/48,texCanvas.height,0,0,1.06,1);g.restore()}g.restore()
+ }}
+ }}
+}
+
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.05,250),r=renderer(),el=r.domElement;
+V.append(el);$('warn').hidden=true;
+r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+const sun=new T.DirectionalLight(0xffefd8,2);
+sun.position.set(-5,12,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,far:50});sun.shadow.normalBias=.012;
+scene.add(sun,new T.HemisphereLight(0xffffff,0xdce4ee,1.85));
+const box=new T.BoxGeometry(),model=new T.Group(),mats=new Map(),texCanvas=document.createElement('canvas'),tex=new T.CanvasTexture(texCanvas);
+tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;scene.add(model);
+const board=new T.MeshBasicMaterial({map:tex}),lines=new T.GridHelper(40,40,0xa5b3b8,0xbac6cb);
+scene.add(lines);lines.position.y=.004;
+let artKey='',lastImage, image=null,D,W,focus,az,tilt,zoom,mode=0;
+function slider(parent,key,name,min,max,step,val,unit=' m'){
+ initial[key]=p[key]=val;
+ $(parent).insertAdjacentHTML('beforeend','<label>'+name+'<input id="'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><output></output></label>');
+ $(key).oninput=e=>{p[key]=+e.target.value;update()};
+ $(key).dataset.unit=unit
+}
+slider('stage','w','舞台寬度',4,14,.5,8);slider('stage','d','舞台深度',2,6,.5,3);slider('stage','h','舞台高度',.2,1,.1,.6);slider('stage','b','背板高度',2,5,.1,3);
+slider('chairs','rows','排數',0,10,1,5,' 排');slider('chairs','n','每排座位',2,20,2,10,' 席');slider('chairs','gap','中央走道',.8,3,.1,1.6);slider('light','lux','主燈亮度',0,180,5,100,' %');
+function drawArt(){
+ const c=texCanvas;c.width=2048;c.height=Math.round(c.width*p.b/p.w);const g=c.getContext('2d'),w=c.width,h=c.height;
+ if(image){g.fillStyle='white';g.fillRect(0,0,w,h);g.drawImage(image,0,0,w,h)}
+ else{
+ g.fillStyle='#063951';g.fillRect(0,0,w,h);
+ g.fillStyle='#ffad60';g.beginPath();g.arc(.79*w,.48*h,Math.min(w*.133,h*.31),0,7);g.fill();
+ for(let i=0;i<4;i++){
+ g.fillStyle=['#137a89','#159f9b','#6ad7be','#075771'][i];g.beginPath();g.moveTo(0,h);
+ for(let x=0;x<=w;x+=2)g.lineTo(x,h*(.86+.075*i-.24*x/w+.095*Math.sin(10*x/w+i*.9)));
+ g.lineTo(w,h);g.fill()}
+ g.fillStyle='#fff';let f=Math.min(w*.12,h*.29);
+ g.font='bold '+f+'px sans-serif';g.fillText('島嶼之聲',w*.07,h*.48);
+ g.font='bold '+f*.245+'px sans-serif';g.fillText('P E N G H U    /    2 0 2 6',w*.075,h*.165);
+ g.font=f*.31+'px sans-serif';g.fillText('澎湖文化季    ｜    啟動記者會',w*.075,h*.63)}
+ tex.needsUpdate=true;$('design').src=c.toDataURL();$('ratio').textContent='滿版套用 · 建議比例 '+p.w+' × '+p.b+' m'
+}
+function update(){
+ for(const k in p){$(k).value=p[k];$(k).nextElementSibling.value=p[k]+$(k).dataset.unit}
+ $('count').textContent=p.n*p.rows+' 席';sun.intensity=p.lux*.021;lines.visible=$('grid').checked;
+ if(artKey!==p.w+'/'+p.b||lastImage!==image){drawArt();artKey=p.w+'/'+p.b;lastImage=image}model.children.forEach(o=>o.dispose?.());model.clear();
+ const {w,d,h,b,n,rows,gap}=p,navy=0x203449,white=0xf9faf5,steel=0x516274;
+ W=Math.ceil(Math.max(w+5,n*.68+gap+3));D=Math.ceil(d+5+rows*1.1);focus=D/2-1.5;
+ const groups=new Map();
+ function rect(x,y,z,a,b,c,color){
+ if(!groups.has(color))groups.set(color,[]);
+ groups.get(color).push(new T.Matrix4().makeScale(a,b,c).setPosition(x,y,z))}
+ rect(0,-.12,focus,W,.24,D,0xdce1df);
+ lines.geometry.dispose();let coords=[];for(let i=0;i<=W;i++)coords.push(i-W/2,0,-D/2,i-W/2,0,D/2);for(let i=0;i<=D;i++)coords.push(-W/2,0,i-D/2,W/2,0,i-D/2);lines.geometry=new T.BufferGeometry();lines.geometry.setAttribute("position",new T.Float32BufferAttribute(coords,3));lines.material.vertexColors=false;lines.material.color.set(0xbac6cb);lines.position.z=focus;
+ rect(0,h/2,d/2,w,h,d,navy);rect(0,h-.025,d/2,w+.04,.06,d+.04,0x536779);
+ rect(0,h+b/2,0,w,b,.14,navy);
+ const face=new T.Mesh(box,[...Array(4).fill(matte(navy)),board,matte(navy)]);face.scale.set(w,b,.01);face.position.set(0,h+b/2,.074);model.add(face);
+ for(let i=0;i<3;i++)rect(0,h*(3-i)/8,d+.17+i*.33,1.65,h*(3-i)/4,.33,0x536779);
+ rect(-w*.32,h+.53,d*.6,.62,1.06,.44,0x087c82);rect(-w*.32,h+1.1,d*.6,.78,.08,.55,white);
+ for(let s of [-1,1]){
+ let x=s*(w/2+.65);rect(x,.08,d*.52,.72,.16,.72,navy);rect(x,.8,d*.52,.085,1.6,.085,steel);rect(x,1.8,d*.52,.55,.9,.48,0x172333);
+ for(let j=0;j<rows;j++)for(let i=0;i<n/2;i++){
+ let X=s*(gap/2+.34+i*.68),Z=d+2.55+j*1.1;
+ rect(X,.46,Z,.49,.1,.48,white);rect(X,.71,Z+.21,.49,.43,.08,white);
+ for(let a of [-.19,.19])for(let z of [-.18,.18])rect(X+a,.22,Z+z,.038,.44,.038,steel);
+ if(j===0&&$('tables').checked){rect(X,.76,Z-.53,.68,.06,.52,white);rect(X,.37,Z-.72,.68,.74,.05,0x126575);for(let a of [-.27,.27])rect(X+a,.37,Z-.38,.04,.74,.04,steel)}
+ }}
+ for(let [color,list] of groups){let o=new T.InstancedMesh(box,matte(color),list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.receiveShadow=true;o.castShadow=color!==0xdce1df;model.add(o)}
+ render()
+}
+function matte(c){if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c}));return mats.get(c)}
+function preset(i){mode=i;[az,tilt,zoom]=[[.52,.56,1],[0,.12,1.36],[1.18,.36,1.08],[0,Math.PI/2,1]][i];highlight(i);render()}
+function highlight(i){[...$('views').children].forEach((e,j)=>e.classList.toggle('on',i===j))}
+function render(){
+ if(!D||!zoom)return;
+ const dist=(Math.max((W*Math.abs(Math.cos(az))+D*Math.abs(Math.sin(az)))/cam.aspect,mode===3?D:Math.max(10,D*.82))*1.6+(mode===3?0:D*.41))/zoom;
+ const y=mode===3?0:1,z=mode===1?p.d*.4:focus;
+ cam.position.set(dist*Math.sin(az)*Math.cos(tilt),y+dist*Math.sin(tilt),z+dist*Math.cos(az)*Math.cos(tilt));cam.lookAt(0,y,z);r.render(scene,cam)
+}
+function resize(){let w=V.clientWidth,h=V.clientHeight;r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();render()}
+new ResizeObserver(resize).observe(V);
+function scale(f){zoom=Math.min(4,Math.max(.55,zoom*f));render()}
+const pts=new Map(),span=()=>{let [a,b]=pts.values();return Math.hypot(a.x-b.x,a.y-b.y)||1};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>pts.delete(e.pointerId);
+el.onpointermove=e=>{let prev=pts.get(e.pointerId);if(!prev)return;let l=pts.size===2?span():0;pts.set(e.pointerId,e);if(l)return scale(span()/l);az-=(e.x-prev.x)*.009;tilt=Math.min(1.57,Math.max(.03,tilt+(e.y-prev.y)*.008));mode=-1;highlight(-1);render()};
+el.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))};
+[...$('views').children].forEach((e,i)=>e.onclick=()=>preset(i));$('home').onclick=()=>preset(0);$('plus').onclick=()=>scale(1.2);$('minus').onclick=()=>scale(1/1.2);
+$('tables').onchange=$('grid').onchange=update;
+for(let k of ['ref','art'])$(k).onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;let img=new Image(),url=URL.createObjectURL(f);img.src=url;
+ try{await img.decode();if(k==='art'){image=img;update()}else{$('photo').src=url;$('photo').hidden=$('clear').hidden=false;await $('photo').decode()}}catch{alert('請選擇可讀取的 JPG 或 PNG')}finally{URL.revokeObjectURL(url);e.target.value=''}};
+$('photo').onclick=()=>$('photo').classList.toggle('big');$('clear').onclick=()=>{$('photo').hidden=$('clear').hidden=true;$('photo').className=''};
+$('reset').onclick=()=>{Object.assign(p,initial);image=null;$('clear').click();$('grid').checked=$('tables').checked=true;update();preset(0)};
+$('save').onclick=()=>{scene.background=new T.Color(0xedf1f3);try{r.setPixelRatio(1);r.setSize(3000,Math.round(3000/cam.aspect),false);render();$('download').href=$('png').src=el.toDataURL();$('out').showModal()}finally{scene.background=null;resize()}};
+resize();update();preset(0)
+</script></html>
