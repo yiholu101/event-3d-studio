@@ -1,3 +1,4 @@
+import {extraPics} from './catalog.js'
 const paths={
  folder:'M2 6q0-2 2-2h5l2 3h9q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z M2 10h20',
  undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6m6-6H10q-7 0-7 8',
@@ -48,5 +49,5 @@ const pic={
  plant:'M20 26h18l-3 14H23zM29 26Q9 25 10 11Q21 11 29 26Q17 6 31 4Q40 8 29 26Q40 8 48 14Q44 27 29 26'
 }
 export function tilePic(k,fixed){
- return '<svg viewBox="0 0 58 46" aria-hidden="true"><ellipse cx="29" cy="40" rx="19" ry="2.5" fill="#daE3E5"/><path stroke="'+(fixed?'#815124':'#246360')+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.55" fill="'+(fixed?'#fae0b8':'#b5dfd6')+'" d="'+(pic[k]||pic.box)+'"/></svg>'
+ return '<svg viewBox="0 0 58 46" aria-hidden="true"><ellipse cx="29" cy="40" rx="19" ry="2.5" fill="#daE3E5"/><path stroke="'+(fixed?'#815124':'#246360')+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.55" fill="'+(fixed?'#fae0b8':'#b5dfd6')+'" d="'+(pic[k]||extraPics[k]||pic.box)+'"/></svg>'
 }

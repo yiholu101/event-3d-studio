@@ -69,6 +69,9 @@ function pieces(a) {
   else if (a.o.type==='booth') a.parts = [
     part(-.481,0,0,.038,1,1),part(.481,0,0,.038,1,1),
     part(0,0,-.478,1,1,.044),part(0,.844,.47,1,.156,.06)]
+  else if(a.o.type==='tent') a.parts = [
+   ...[-.481,.481].flatMap(x=>[-.481,.481].map(z=>part(x,0,z,.038,.74,.038))),
+   part(0,.74,0,1,.26,1)]
   else a.parts = [a]
   return a.parts
 }
@@ -109,6 +112,8 @@ export function check(s) {
       if (b.left >= a.x+a.ex+a.pad-EPS) break
       const gap = Math.max(a.pad,b.pad)
       if (separate(a,b,gap) || zone(p) && zone(q)) continue
+      const floorCover=o=>['floorSticker','carpet'].includes(o.type)&&o.y===0&&o.h<=.02
+      if(!p.fixed&&!q.fixed&&floorCover(p)!==floorCover(q))continue
       const fixedPair = p.fixed && q.fixed
       if (fixedPair && !gap && !zone(p) && !zone(q)) continue
       const dist = solidDistance(a,b,gap)
@@ -156,7 +161,7 @@ export function drawPlan(canvas,s,selectedId,problemIds=new Set(),clean=false,ca
     let hit=null
     for (let i=list.length-1;i>=0;i--) {
       const a=list[i],dist=pointDistance(a,x,z)
-      if(dist<=0&&!zone(a.o)&&a.o.type!=='stage'&&a.o.type!=='booth'&&a.o.type!=='arch')return a.o.id
+      if(dist<=0&&!zone(a.o)&&a.o.type!=='stage'&&a.o.type!=='booth'&&a.o.type!=='arch'&&a.o.type!=='tent')return a.o.id
       if(hit===null&&(dist<=0||dist*scale<4)) hit=a.o.id
     }
     return hit

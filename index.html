@@ -8,7 +8,7 @@
 </head>
 <body>
 <header>
- <div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#086b60"><path d="M1 9 16 1 31 9 16 17ZM1 12 14.5 19V33L1 25Z"/><path fill="#e78b42" d="M17.5 19 31 12V25L17.5 33Z"/></svg><strong>Event 3D Studio</strong><span>4.0</span></div>
+ <div class="brand"><svg width="32" height="34" viewBox="0 0 32 34" fill="#086b60"><path d="M1 9 16 1 31 9 16 17ZM1 12 14.5 19V33L1 25Z"/><path fill="#e78b42" d="M17.5 19 31 12V25L17.5 33Z"/></svg><strong>Event 3D Studio</strong><span>4.1</span></div>
  <button id="projects" title="專案與歷史版本" aria-label="專案與歷史版本" data-i="folder"><span>專案</span></button>
  <input id="title" maxlength="65" aria-label="專案名稱">
  <div id="history"><button id="undo" data-i="undo" aria-label="復原" title="復原"></button><button id="redo" data-i="redo" aria-label="重做" title="重做"></button></div>
@@ -21,7 +21,7 @@
  <section id="workspace">
   <canvas id="view" aria-label="場地編輯區"></canvas>
   <div id="modes"><div id="views" class="float"><button data-view="3d">全景</button><button data-view="front">正面</button><button data-view="side">側面</button><button data-view="plan">平面</button></div>
-  <button class="float" id="expand" data-i="full" aria-label="展開畫面" title="展開畫面"></button></div>
+  <div class="row"><button class="float" id="traceNow" data-do="render" data-i="photo">渲染</button><button class="float" id="expand" data-i="full" aria-label="展開畫面" title="展開畫面"></button></div></div>
   <div id="hint"></div>
   <div id="bottom"><button id="alerts" class="float"></button><div class="float" id="zooms"><button id="minus" aria-label="縮小">−</button><button id="home" aria-label="重設鏡頭" title="重設鏡頭">100%</button><button id="plus" aria-label="放大">＋</button></div></div>
   <div id="loading">載入設計工具…</div>

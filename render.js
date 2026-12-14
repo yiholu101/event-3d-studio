@@ -1,3 +1,4 @@
+import {buildExtra} from './catalog.js'
 // One Three.js scene for both GPU and software drawing. Units are metres.
 import {loadModel} from './assets.js';
 
@@ -84,6 +85,7 @@ function buildItem(o, materials, model) {
     part(0,.5,0,1,1,1,base,faces);
     return root;
   }
+  if(buildExtra(o,part,metal,materials))return root;
   switch(type) {
     case 'model': {
       if(!model){part(0,.5,0,1,1,1,base,art);break}
@@ -292,7 +294,7 @@ function cpuRenderer() {
     const k=(near-p.depth)/(q.depth-p.depth);
     return {x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,depth:near,s:p.s+(q.s-p.s)*k,t:p.t+(q.t-p.t)*k}
   };
-  function drawMesh(obj,cam,light) {
+  function drawMesh(obj,cam,light,dot) {
     const geo=obj.geometry, pos=geo.attributes.position, uv=geo.attributes.uv;
     const index=geo.index, count=index?index.count:pos.count;
     const {width,height}=buffers;
@@ -302,7 +304,7 @@ function cpuRenderer() {
     const normalMatrix=new T.Matrix3().getNormalMatrix(obj.matrixWorld);
     const va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3();
     const texUV=new T.Vector2();
-    const dot=new T.Vector3(-.52,1,.42).normalize();
+
     const groups=Array.isArray(obj.material)?geo.groups:[{start:0,count,materialIndex:0}];
     const color=new T.Color();
     const corner={x:0,y:0,depth:0,s:0,t:0,w:0};
@@ -365,7 +367,9 @@ function cpuRenderer() {
         const canvas=surface(w,h),g=canvas.getContext('2d'),image=g.createImageData(w,h);
         buffers={width:w,height:h,zbuf:new Float32Array(w*h),output:image.data,image,canvas,g};
       }else{buffers.zbuf.fill(0);buffers.output.fill(0)}
-      scene.traverseVisible(obj=>{if(obj.isMesh)drawMesh(obj,camera,light)});
+      const keyLight=scene.children.find(o=>o.isDirectionalLight);
+      const direction=keyLight.position.clone().sub(keyLight.target.position).normalize();
+      scene.traverseVisible(obj=>{if(obj.isMesh)drawMesh(obj,camera,light,direction)});
       buffers.g.putImageData(buffers.image,0,0);
       return buffers.canvas;
     },
@@ -373,7 +377,12 @@ function cpuRenderer() {
   };
 }
 
+function angles(s){
+  const a=(s.sunAngle??-51)*deg,b=(s.sunHeight??56)*deg;
+  return new T.Vector3(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b));
+}
 function groundPaint(g,s,w,h,soft,hideZones) {
+  const dir=angles(s);
   const W=s.venue.w,D=s.venue.d;
   const gradient=g.createLinearGradient(0,0,w,h);
   gradient.addColorStop(0,'#f1f2ef');gradient.addColorStop(1,'#d5dcd9');
@@ -388,7 +397,8 @@ function groundPaint(g,s,w,h,soft,hideZones) {
   for(const o of s.items) {
     if(o.y>.05||o.type==='noGo'||o.type==='exit')continue;
     const x=o.x,z=o.z;
-    const dx=soft?Math.min(o.h*.21,1):.015,dz=soft?Math.min(o.h*.14,.65):.02;
+    const len=Math.min(o.h/dir.y,4);
+    const dx=soft?-dir.x*len:.015,dz=soft?dir.z*len:.02;
     g.save();g.translate(x,z);g.rotate(-o.rot*deg);
     g.fillStyle='rgba(43,58,59,.075)';g.shadowColor='rgba(36,50,57,.26)';
     g.shadowBlur= Math.min(27,.14*w/W);
@@ -585,14 +595,14 @@ export function createRenderer(canvas){
       rec.map?.dispose();destroyObject(rec.model);media.delete(k);sceneRevision++;
     }
     const {w,d}=s.venue, size=Math.max(w,d,s.venue.h);
-    const key=[w,d,s.grid,s.light,hideZones,...s.items.filter(o=>o.y<.06).map(o=>[o.type,o.x,o.z,o.w,o.d,o.h,o.rot,o.buffer].join(','))].join('|');
+    const key=[w,d,s.grid,s.light,s.sunAngle,s.sunHeight,hideZones,...s.items.filter(o=>o.y<.06).map(o=>[o.type,o.x,o.z,o.w,o.d,o.h,o.rot,o.buffer].join(','))].join('|');
     if(key!==floorKey){
       groundPaint(floorTextureCanvas.getContext('2d'),s,floorTextureCanvas.width,floorTextureCanvas.height,!!cpu,hideZones);
       floorMap.needsUpdate=true;floorKey=key;
     }
     floor.visible=!media.get(s.photo?.src)?.image;
     floor.scale.set(w,d,1);floor.position.set(w/2,-.002,d/2);
-    sun.position.set(w/2-size*.52,size,d/2+size*.42);
+    sun.position.set(w/2,0,d/2).addScaledVector(angles(s),size*1.5);
     sun.target.position.set(w/2,0,d/2);sun.intensity=s.light*2.08;
     Object.assign(sun.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:4*size});
     sun.shadow.camera.updateProjectionMatrix();
@@ -623,7 +633,7 @@ export function createRenderer(canvas){
     }
     scene.updateMatrixWorld(true);
   }
-  function draw(s,view,selected,problems,clean=false){
+  function draw(s,view,selected,problems,clean=false,dragging=false){
     if(stopped)return;
     last=[s,view,selected,problems,clean];
     const width=canvas.width,height=canvas.height;
@@ -653,9 +663,9 @@ export function createRenderer(canvas){
     if(cpu) {
       clearTimeout(settle);
       const aa=width*height<850000;
-      const scale=aa&&(finalPass||clean)?2:1;
-      ctx.drawImage(cpu.draw(scene,camera,width*scale,height*scale,s.light??1),0,0,width,height);
-      if(aa&&!clean&&!finalPass)settle=setTimeout(()=>{
+      const scale=dragging?Math.min(1,540/Math.max(width,height)):aa&&(finalPass||clean)?2:1;
+      ctx.drawImage(cpu.draw(scene,camera,Math.round(width*scale),Math.round(height*scale),s.light??1),0,0,width,height);
+      if(aa&&!dragging&&!clean&&!finalPass)settle=setTimeout(()=>{
         if(!stopped&&last){finalPass=true;try{draw(...last)}finally{finalPass=false}}
       },180);
     }
@@ -684,6 +694,28 @@ export function createRenderer(canvas){
     if(frames)cancelAnimationFrame(frames);
     frames=0;
   }
+  async function rayImage(s,view,out,progress,signal){
+    pause();
+    const clean={...s,grid:false};
+    sync(clean,true);await ready();sync(clean,true);
+    if(signal.aborted)return;
+    if([...media.values()].some(r=>r.failed))throw Error('素材載入失敗，請檢查圖稿或模型');
+    cameraFor(camera,clean,view,out.width/out.height);
+    const g=out.getContext('2d'),W=out.width,H=out.height;
+    const bg=g.createLinearGradient(0,0,W,H);
+    bg.addColorStop(0,'#f5f7f6');bg.addColorStop(1,'#dce6e5');g.fillStyle=bg;g.fillRect(0,0,W,H);
+    const p=s.photo,img=media.get(p?.src)?.image;
+    if(img){
+      const scale=Math.max(W/img.width,H/img.height)*p.scale,w=img.width*scale,h=img.height*scale;
+      g.save();g.globalAlpha=p.opacity;g.drawImage(img,(W-w)/2+W*p.x,(H-h)/2+H*p.y,w,h);g.restore()
+    }
+    const {trace}=await import('./ray.js');
+    if(signal.aborted)return;
+    const old=floor.material;
+    floor.material=new T.MeshStandardMaterial({color:0xe5e9e6,roughness:.84});
+    try{await trace(scene,camera,out,progress,signal)}
+    finally{floor.material.dispose();floor.material=old;floorKey=''}
+  }
   function dispose(){
     pause();stopped=true;
     for(const rec of media.values()){rec.map?.dispose();destroyObject(rec.model)}
@@ -693,5 +725,5 @@ export function createRenderer(canvas){
     media.clear();meshes.clear();paints.clear();sun.shadow.dispose();
     gpu?.dispose();cpu?.dispose();
   }
-  return {draw,pick,ground,dispose,ready,pause,get engine(){return gpu?'WebGL':'CPU'}};
+  return {draw,pick,ground,dispose,ready,rayImage,pause,get engine(){return gpu?'WebGL':'CPU'}};
 }

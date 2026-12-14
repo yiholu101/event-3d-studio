@@ -70,3 +70,17 @@ assert.deepEqual(check(project),check(loaded))
 assert(loaded.items.find(o=>o.type==='pillar').fixed)
 assert(!(loaded.items.find(o=>o.type==='rollup').fixed))
 console.log('Scene, seating, fixtures and quotation roundtrip passed')
+import {groups} from '../catalog.js'
+import {fixedTypes,catalog} from '../project.js'
+const types=groups.flatMap(g=>g[1])
+assert.equal(new Set(types).size,44)
+assert.equal(fixedTypes.length,11)
+assert.deepEqual(types.sort(),Object.keys(catalog).filter(t=>!fixedTypes.includes(t)&&t!=='model').sort())
+const old=blank('舊版')
+delete old.sunAngle;delete old.sunHeight
+assert.equal((await restore(old)).sunAngle,-51)
+old.items=[make('tent',5,5),make('chair',5,5)]
+assert.equal(check(old).length,0)
+old.items[1].h=3
+assert.equal(check(old).length,1)
+console.log('4.1 catalog, compatibility and tent tests passed')

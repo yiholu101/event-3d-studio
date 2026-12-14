@@ -1,3 +1,4 @@
+import {extraCatalog,extraFixed} from './catalog.js'
 // One scene schema for surveying, editing, pricing and export. Units are metres.
 export const catalog={
   pillar:['方柱',.65,.65,4.5,'#a5aba9'],column:['圓柱',.7,.7,4.5,'#a5aba9'],
@@ -9,7 +10,8 @@ export const catalog={
   arch:['入口拱門',3.6,.6,3.2,'#da9144'],cutout:['人形立牌',.9,.04,1.8,'#0f776a'],box:['自訂展台',1,1,.9,'#e2a654'],screen:['LED 螢幕',3,.18,1.69,'#243643'],
   truss:['桁架',3,.25,.25,'#9cabb5'],spotlight:['投射燈',.34,.42,.49,'#344455'],booth:['展示攤位',3,3,2.5,'#479493'],plant:['植栽',.58,.58,1.2,'#377054'],model:['自訂模型',1,1,1,'#147f77']
 };
-export const fixedTypes=Object.keys(catalog).slice(0,8);
+export const fixedTypes=[...Object.keys(catalog).slice(0,8),...Object.keys(extraFixed)];
+Object.assign(catalog,extraCatalog,extraFixed);
 export const uid=()=>crypto.randomUUID();
 export const round=v=>Math.round(v*1000)/1000;
 export const clone=s=>({...s,venue:{...s.venue},items:s.items.map(o=>({...o,faces:[...(o.faces||[])]})),assets:{...s.assets},photo:{...s.photo},cam:{...s.cam},layout:{...s.layout}});
@@ -19,7 +21,7 @@ export function compact(s){
 }
 export function make(type,x,z,props={}){
  const [name,w,d,h,color]=catalog[type];
- return {id:uid(),type,name,w,d,h,color,x:round(x),z:round(z),y:type==='exitLight'?2.35:0,rot:0,fixed:fixedTypes.includes(type),locked:false,material:'matte',price:0,buffer:0,note:'',faces:[],...(type==='exitLight'?{sight:3,sightWidth:1.5}:{}),...props}
+ return {id:uid(),type,name,w,d,h,color,x:round(x),z:round(z),y:type==='exitLight'?2.35:type==='windowPanel'?.9:type==='aircon'?2.2:0,rot:0,fixed:fixedTypes.includes(type),locked:false,material:'matte',price:0,buffer:0,note:'',faces:[],...(type==='exitLight'?{sight:3,sightWidth:1.5}:{}),...props}
 }
 export function artwork(){
  const c=document.createElement('canvas');c.width=2048;c.height=768
@@ -47,7 +49,7 @@ export function seating(s){
 }
 export function baseCam(){return {az:.49,tilt:.55,panX:0,panZ:0,fov:39,zoom:1}}
 export function blank(name){
- return {version:4,name,venue:{w:16,d:14,h:4.5},assets:{},items:[],light:1,grid:true,cam:baseCam(),photo:{src:'',opacity:.85,x:0,y:0,scale:1},layout:{rows:5,n:10,gap:1.8,x:8,z:6.4,pitch:.68,step:1.1,tables:true,avoid:true,chairPrice:0,tablePrice:0}}
+ return {version:4,name,venue:{w:16,d:14,h:4.5},assets:{},items:[],light:1,sunAngle:-51,sunHeight:56,grid:true,cam:baseCam(),photo:{src:'',opacity:.85,x:0,y:0,scale:1},layout:{rows:5,n:10,gap:1.8,x:8,z:6.4,pitch:.68,step:1.1,tables:true,avoid:true,chairPrice:0,tablePrice:0}}
 }
 export function demo(){
  const s=blank('島嶼之聲｜記者會示範');s.assets.sample=artwork()
@@ -62,7 +64,7 @@ export async function restore(a,validate){
  if(a?.version!==4||!Array.isArray(a.items)||a.items.length>800||!a.assets||!a.photo||!a.venue)throw Error('請選擇本系統 4.0 匯出的專案檔，最多 800 件物件')
  const s=blank(String(a.name||'未命名場地').slice(0,65))
  for(let k of ['w','h','d'])s.venue[k]=num(a.venue[k],.1,500)
- s.grid=!!a.grid;s.light=num(a.light,0,3)
+ s.grid=!!a.grid;s.light=num(a.light,0,3);s.sunAngle=num(a.sunAngle??-51,-180,180);s.sunHeight=num(a.sunHeight??56,5,90)
  for(const k in s.cam)s.cam[k]=num(a.cam[k],-10000,10000)
  num(s.cam.zoom,.1,20);num(s.cam.fov,5,120)
  for(const k in s.layout)s.layout[k]=['tables','avoid'].includes(k)?a.layout[k]!==false:num(a.layout[k],0,k.endsWith('Price')?1e8:500)
@@ -120,4 +122,3 @@ export async function storeDB(action,id,s){
  }
  })}finally{db.close()}
 }
-

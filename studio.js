@@ -1,3 +1,4 @@
+import {groups} from './catalog.js'
 import {make,uid,round,clone,compact,seating,baseCam,blank,demo,catalog,fixedTypes,storeDB,restore,artwork} from './project.js'
 import {icon,tilePic} from './icons.js'
 import {createRenderer} from './render.js'
@@ -24,7 +25,32 @@ function dialog(title,body,large=false){
 }
 function applyIcons(){all('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.i)))}
 const act=(k,t,c='ghost',i='')=>`<button class="${c}" data-do="${k}">${i?icon(i,16):''}${t}</button>`
-const number=(title,k,val,min=0,max=500,step=.01)=>`<label>${title}<input type="number" inputmode="${min<0?'text':'decimal'}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${fmt(val)}"></label>`
+
+let category=-1,search='',trial=null
+function suggestions(){
+ const q=search.trim().toLowerCase()
+ return groups.map(([name,types],index)=>{
+ if(!q&&category>=0&&index!==category)return ''
+ const hits=types.filter(k=>!q||[name,k,catalog[k][0]].join(' ').toLowerCase().includes(q))
+ return hits.length?`<h3>${esc(name)} <small>${hits.length}</small></h3>${tiles(hits)}`:''
+ }).join('')||'<p>沒有符合的素材，請換個關鍵字。</p>'
+}
+function library(){
+ return `<div class="find"><input id="findAsset" type="search" aria-label="搜尋素材" placeholder="搜尋素材" value="${esc(search)}"><select id="group" aria-label="素材分類">${[['全部分類',groups.flatMap(g=>g[1])],...groups].map(([name,t],i)=>`<option value="${i-1}" ${category===i-1?'selected':''}>${esc(name)}（${t.length}）</option>`).join('')}</select></div>
+ <div id="matches">${suggestions()}</div>`
+}
+function number(title,k,val,min=0,max=500,step=.01){
+ const field=k.split('.').pop()
+ const entry=`<input type="number" inputmode="${min<0?'text':'decimal'}" data-k="${k}" min="${min}" max="${max}" step="any" value="${fmt(val)}" aria-label="${title}">`
+ if(/price$/i.test(k))return `<label>${title}${entry}</label>`
+ const W=s.venue.w,D=s.venue.d,H=s.venue.h
+ const caps={w:W,d:D,h:H,x:W,z:D,y:H,rot:180,sight:D,sightWidth:W,buffer:5,gap:6,pitch:2,step:3}
+ const cap=k.startsWith('venue.')?(field==='h'?15:60):caps[field]??max
+ const low=Math.min(val,k==='item.rot'?-180:min<0?0:min)
+ const high=Math.max(val,cap,low+step)
+ return `<div class="parameter"><div class="row"><label for="n-${k}">${title}</label>${entry.replace('type="number"',`type="number" id="n-${k}"`)}</div><input aria-label="${title}滑桿" data-k="${k}" type="range" min="${low}" max="${high}" value="${val}" step="${low%step===0?step:.001}"></div>`
+}
+
 const range=(title,k,val,min,max,step)=>`<label><span class="row">${title}<small>${fmt(val)}</small></span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`
 const toggle=(t,k,v)=>`<label class="row">${t}<input type="checkbox" data-k="${k}" ${v?'checked':''}></label>`
 const names={items:'素材',survey:'場勘',seating:'排座',photo:'場景',layers:'圖層',props:'屬性'}
@@ -45,13 +71,11 @@ function palette(){
  <h3>現場設施 · ${s.items.filter(o=>o.fixed).length}</h3>${s.items.filter(o=>o.fixed).map(layer).join('')||'<p>場地尚未加入設施</p>'}
  <hr>${act('template','另存場地範本','ghost wide','save')}<p>只保留空間尺寸與固定設施，不含現場照、活動物件及單價。</p>`
  if(survey)return `<h2>正在場勘</h2><p>先完成設施定位，即可回到活動佈置。</p>${surveyControl()}<br><br>${act('returnSurvey','回到場勘','ghost wide')}`
- if(tab==='items')return `<h3>宣傳品</h3>${tiles(['rollup','backdrop','sign','flag','arch','cutout','banner','box'])}
- ${act('import','匯入圖稿或模型','ghost wide','add')}<p>PNG、JPG、WebP、SVG、GLB、glTF</p>
- <hr><h3>舞台與器材</h3>${tiles(['stage','steps','speaker','podium','screen','truss','spotlight','booth'])}<h3>家具與佈置</h3>${tiles(['table','chair','plant'])}`
+ if(tab==='items')return library()+act('import','匯入圖稿或模型','ghost wide','add')+'<p>PNG、JPG、WebP、SVG、GLB、glTF</p>'
  if(tab==='layers')return `<h2>圖層 · ${s.items.length}</h2><p>點選物件即可調整數值。鎖頭代表已鎖定。</p><input placeholder="搜尋名稱" type="search" id="filter" aria-label="搜尋圖層"><div id="layerlist">${s.items.map(layer).join('')}</div>`
  if(tab==='seating'){
  const l=s.layout
- return `<h2>自動排座</h2><p>座椅面向場地後方的舞台，走道置中。數值以公尺計。</p>
+ return `<h2>自動排座</h2><p>拖曳時試排，點「套用」才會更新場地。長度以公尺計。</p>
  ${grid(number('排數','layout.rows',l.rows,0,30,1)+number('每排（偶數）','layout.n',l.n,2,40,2)+number('走道寬度','layout.gap',l.gap,0)+number('前後排距','layout.step',l.step,.5)+number('中心 X','layout.x',l.x)+number('首排 Z','layout.z',l.z)+number('座位間距','layout.pitch',l.pitch,.49))}
  <div class="column">${toggle('前排長桌','layout.tables',l.tables)}
  ${toggle('避開場地限制','layout.avoid',l.avoid)}</div>
@@ -62,6 +86,8 @@ function palette(){
  const p=s.photo
  return `<h2>場景與光影</h2><div class="column"><p>在 3D 畫面拖曳空白處旋轉，雙指或滑鼠滾輪縮放。</p>
  ${range('主燈強度','light',s.light,0,2.5,.05)}
+ ${range('光源方向（°）','sunAngle',s.sunAngle,-180,180,1)}
+ ${range('光源仰角（°）','sunHeight',s.sunHeight,5,90,1)}
  ${range('鏡頭視角（°）','cam.fov',s.cam.fov,15,85,1)}
  ${range('水平位移','cam.panX',s.cam.panX,-s.venue.w,s.venue.w,.1)}
  ${range('縱深位移','cam.panZ',s.cam.panZ,-s.venue.d,s.venue.d,.1)}
@@ -116,8 +142,9 @@ function inspector(){
 
 function redraw(){
  if(exporting)return
- if(mode==='plan'){renderer.pause?.();surface=drawPlan(cv,s,selected,problem,false,planCam)}
- else {surface=renderer;renderer.draw(s,s.cam,selected,problem)}
+ const scene=trial??s, warnings=trial?new Set(check(trial).flatMap(i=>i.ids)):problem
+ if(mode==='plan'){renderer.pause?.();surface=drawPlan(cv,scene,selected,warnings,false,planCam)}
+ else {surface=renderer;renderer.draw(scene,s.cam,selected,warnings,false,!!liveBefore)}
 }
 function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=null;redraw()})}
 function size(){
@@ -153,6 +180,10 @@ function refresh(top=false){
  const p=$('palette'),r=$('right'),prev=p.scrollTop,ry=r.scrollTop
  p.innerHTML=palette();r.innerHTML=small.matches?'':inspector()
  p.scrollTop=top?0:prev;r.scrollTop=top?0:ry
+ if($('findAsset')){
+ $('findAsset').oninput=e=>{search=e.target.value;category=-1;$('group').value='-1';$('matches').innerHTML=suggestions();p.scrollTop=0}
+ $('group').onchange=e=>{category=+e.target.value;search='';$('findAsset').value='';$('matches').innerHTML=suggestions();p.scrollTop=0}
+ }
  if($('filter'))$('filter').oninput=e=>{$('layerlist').innerHTML=s.items.filter(o=>o.name.includes(e.target.value)).map(layer).join('')}
  redraw()
 }
@@ -242,7 +273,7 @@ function editProp(el,live=false){
  const target=section==='item'?sel():k?s[section]:s,field=k||section
  if(section==='item'&&!canEdit(target)||section==='venue'&&!survey)return
  if(!target||!Object.hasOwn(target,field))return
- if(!live&&!liveBefore&&target[field]===v)return
+ if(!live&&!liveBefore&&target[field]===v){if(el.type!=='checkbox')el.value=target[field];return}
  let before=liveBefore||clone(s)
  if(field==='name')v=v.trim()||target.name
  target[field]=v
@@ -252,9 +283,19 @@ function editProp(el,live=false){
  if(k==='price')syncPrices()
  if(live){
  liveBefore=before
- el.parentElement.querySelector('small').textContent=fmt(v);schedule();return
+ const row=el.closest('.parameter')
+ if(row)row.querySelector('input[type=number]').value=fmt(v)
+ else el.parentElement.querySelector('small').textContent=fmt(v)
+ if(section==='layout'){
+ trial=clone(s)
+ if(!generate(trial))trial=null
+ $('counts').textContent=trial?'試排 '+trial.items.filter(o=>o.type==='chair').length+' 席':'超過 800 件'
+ const apply=document.querySelector('[data-do=seats]')
+ if(apply)apply.textContent='套用 '+s.layout.rows*s.layout.n+' 席配置'
+ }else if(section==='item'||section==='venue'){audit();buttons()}
+ schedule();return
  }
- liveBefore=null;commit(before)
+ trial=null;liveBefore=null;commit(before)
 }
 let liveBefore=null
 document.querySelector('main').oninput=e=>{if(e.target.type==='range'&&e.target.dataset.k)editProp(e.target,true)}
@@ -265,10 +306,17 @@ function align(){
  const group=s.items.filter(v=>v!==o&&canEdit(v))
  dialog('對齊與等距複製',`<p>選取「${esc(o.name)}」。對齊以底面中心為準，複製不改動原物件。</p>
  ${grid('<label>方向<select id="axis"><option value="x">向右 X</option><option value="z">向前 Z</option></select></label>'+`<label>中心間距（m）<input id="distance" type="number" step=".01" value="${round(o.w+.2)}"></label>`)}
- <label>新增數量<input id="amount" type="number" value="3" min="1" max="50"></label><br>
+ <label>新增數量<input id="amount" type="number" value="3" min="1" max="50"></label><input aria-label="新增數量滑桿" type="range" min="1" max="50" value="3" id="quantitySlide"><br>
  ${act('array','等距複製','primary wide')}
  <hr><div class="column">${act('center','置於場地水平中央')}
  ${group.length?`<label>對齊參考<select id="peer">${group.map(v=>`<option value="${v.id}">${esc(v.name)}（${v.x}, ${v.z}）</option>`).join('')}</select></label>${grid(act('alignX','對齊 X')+act('alignZ','對齊 Z'))}`:''}</div>`)
+ const link=(slide,input)=>{
+  slide.oninput=()=>input.value=slide.value
+  input.oninput=()=>slide.value=input.value
+ }
+ link($('quantitySlide'),$('amount'))
+ $('distance').insertAdjacentHTML('afterend','<input aria-label="中心間距滑桿" type="range" step=".01" min="-10" max="10" id="spacingSlide">')
+ $('spacingSlide').value=$('distance').value;link($('spacingSlide'),$('distance'))
 }
 function array(){
  const o=sel();if(!canEdit(o))return
@@ -338,7 +386,7 @@ async function saveAs(kind='save'){
 }
 function switchProject(doc,id=uid(),isSaved=false){
  if(changed&&!confirm('目前修改尚未儲存，確定切換專案？'))return
- modal.close();s=doc;project=id;survey=false;selected='';undo.length=0;redo.length=0;tab='items';mode='3d';changed=!isSaved
+ modal.close();renderCache=null;s=doc;project=id;survey=false;selected='';undo.length=0;redo.length=0;tab='items';mode='3d';changed=!isSaved
  refresh(true)
 }
 function downloadJSON(){
@@ -395,32 +443,71 @@ async function output(plan){
 }
 async function quote(){
  dialog('整理估價與提案','<p>產生 3D 示意圖及全場平面圖…</p>')
- const pics=await images(false,true)
+ const pics=renderCache?.key===renderKey()?{...await images(true),scene:renderCache.data}:await images(false,true)
  if(!modal.open)return
  modal.close()
  const diff=await openBusiness(s,issues.slice(),pics)
  if(diff?.length)change(()=>{for(const {id,price} of diff){let o=get(id);if(o&&!o.fixed)o.price=price}syncPrices()})
 }
-function batch(){
- const l=s.layout,n=l.rows*l.n+(l.tables&&l.rows?2*Math.ceil(l.n/6):0)
- if(survey)return
- if(s.items.filter(o=>!o.generated||o.locked).length+n>800)return alert('最多 800 件，請減少排數或每排座位')
- let skipped=0,seats=0
- change(()=>{
-  seating(s);selected=''
-  if(l.avoid){
-   const fixed=new Set(s.items.filter(o=>o.fixed).map(o=>o.id))
-   const blocked=new Set(check(s).filter(i=>i.ids.length===1||i.ids.some(id=>fixed.has(id))).flatMap(i=>i.ids))
-   s.items=s.items.filter(o=>{
+function generate(scene){
+ const l=scene.layout,n=l.rows*l.n+(l.tables&&l.rows?2*Math.ceil(l.n/6):0)
+ if(scene.items.filter(o=>!o.generated||o.locked).length+n>800)return null
+ seating(scene)
+ let skipped=0
+ if(l.avoid){
+   const fixed=new Set(scene.items.filter(o=>o.fixed).map(o=>o.id))
+   const blocked=new Set(check(scene).filter(i=>i.ids.length===1||i.ids.some(id=>fixed.has(id))).flatMap(i=>i.ids))
+   scene.items=scene.items.filter(o=>{
     if(o.generated&&!o.locked&&blocked.has(o.id)){skipped++;return false}
     return true
    })
-  }
-  seats=s.items.filter(o=>o.type==='chair').length
- })
+ }
+ return {skipped,seats:scene.items.filter(o=>o.type==='chair').length}
+}
+function batch(){
+ if(survey)return
+ const before=clone(s), result=generate(s)
+ if(!result)return alert('最多 800 件，請減少排數或每排座位')
+ selected='';commit(before)
+ const {skipped,seats}=result
  toast('目前共 '+seats+' 席'+(skipped?'，已略過 '+skipped+' 件受限桌椅':'')+(issues.length?'，另有 '+issues.length+' 項提醒':''))
 }
-const actions={
+let activeRender,renderCache=null
+function renderMenu(){
+ if(mode==='plan')mode='3d'
+ buttons();redraw()
+ dialog('3D 光線追蹤',`<p>以目前 3D 視角計算遮蔽、投影和材質反射。解析度越高，需要的時間和記憶體越多。</p>
+ <div class="column"><label>輸出尺寸<select id="res"><option value="900">試算 · 長邊 900 px</option><option value="1400" selected>標準 · 長邊 1400 px</option><option value="2400">精細 · 長邊 2400 px</option></select></label>
+ ${act('rayStart','開始渲染','primary wide')}</div>`)
+}
+async function rayStart(){
+ if(activeRender)return
+ const n=+$('res').value,canvas=document.createElement('canvas'),ratio=n/Math.max(cv.width,cv.height)
+ canvas.width=Math.max(1,Math.round(cv.width*ratio));canvas.height=Math.max(1,Math.round(cv.height*ratio))
+ const ctrl=new AbortController()
+ activeRender=ctrl;exporting=true
+ dialog('光線追蹤運算中',`<p id="progressText">準備場景與貼圖…</p><progress class="wide" max="1" id="rayProgress"></progress><p>請保持此頁開啟。關閉視窗可取消。</p>`)
+ const abort=()=>ctrl.abort()
+ modal.addEventListener('close',abort)
+ try{
+ await renderer.rayImage(s,s.cam,canvas,p=>{
+ if(!ctrl.signal.aborted&&$('rayProgress')){
+ $('rayProgress').value=p;$('progressText').textContent=`計算中　${Math.round(100*p)}%`
+ }
+ },ctrl.signal)
+ if(!modal.open||ctrl.signal.aborted)return
+ const data=canvas.toDataURL()
+ if(data.length<100)throw Error('影像過大，請選用較低的輸出尺寸')
+ renderCache={data,key:renderKey()}
+ dialog('光線追蹤完成',`<p>${canvas.width} × ${canvas.height} px　·　提案將使用此圖，修改場景或鏡頭後請重新渲染。</p><img src="${data}" alt="光線追蹤成圖"><div class="row">${act('render','調整畫質')}<a class="btn primary" download="${esc(s.name)}_渲染.png" href="${data}">下載 PNG</a></div>`,true)
+ }catch(e){if(!ctrl.signal.aborted)throw e}
+ finally{
+ modal.removeEventListener('close',abort);canvas.width=0;exporting=false;activeRender=null;size()
+ }
+}
+function renderKey(){return JSON.stringify({...s,assets:Object.keys(s.assets),items:s.items.map(({price,note,locked,...o})=>o),layout:null,name:null,grid:null})}
+
+const actions={render:renderMenu,rayStart,
  seats:batch,copy,align,array,delete:remove,issues:issueList,survey:toggleSurvey,
  toPlan(){modal.close();setView('plan')},
  returnSurvey(){tab='survey';refresh(true)},
@@ -438,7 +525,7 @@ const actions={
 function matchAxis(k){const peer=get($('peer').value);modal.close();if(peer&&canEdit(sel()))change(()=>{sel()[k]=peer[k]})}
 const topButtons={
  save:()=>saveAs(),projects,quote,budget:quote,undo:()=>timeTravel(undo,redo),redo:()=>timeTravel(redo,undo),
- export:()=>dialog('匯出成果',`<div class="column">${act('png','3D 示意圖 PNG','ghost wide','photo')}${act('planPNG','平面配置圖 PNG','ghost wide','survey')}${act('proposal','估價、施工清單與提案','ghost wide','quote')}${act('json','可編輯專案檔（含單價）','ghost wide','file')}</div><p>分享給客戶前，請先確認照片、成本及場地資訊。</p>`),
+ export:()=>dialog('匯出成果',`<div class="column">${act('render','3D 光線追蹤','primary wide','photo')}${act('png','3D 示意圖 PNG','ghost wide','photo')}${act('planPNG','平面配置圖 PNG','ghost wide','survey')}${act('proposal','估價、施工清單與提案','ghost wide','quote')}${act('json','可編輯專案檔（含單價）','ghost wide','file')}</div><p>分享給客戶前，請先確認照片、成本及場地資訊。</p>`),
  alerts:issueList,minus:()=>zoom(1/1.18),plus:()=>zoom(1.18),home:()=>setView(mode),
  expand(){document.body.classList.toggle('max');$('expand').title=document.body.classList.contains('max')?'回到編輯':'展開畫面';$('expand').setAttribute('aria-label',$('expand').title)}
 }
@@ -450,7 +537,7 @@ document.addEventListener('click',async e=>{
  const d=btn.dataset
  try{
  if(d.view)setView(d.view)
- else if(d.tab){tab=d.tab;refresh(true)}
+ else if(d.tab){tab=d.tab;if(tab==='photo'&&mode==='plan')mode='3d';refresh(true)}
  else if(d.add)add(d.add)
  else if(d.open){
  const r=await storeDB('get',d.open)
@@ -539,5 +626,3 @@ small.onchange=()=>refresh()
 window.onbeforeunload=e=>{if(changed){e.preventDefault();e.returnValue=''}}
 applyIcons();refresh();size();$('loading').hidden=true
 new ResizeObserver(size).observe(cv)
-
-

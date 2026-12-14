@@ -136,3 +136,20 @@ body.max aside{display:none}
 #palette .column label.row{flex-wrap:nowrap}
 #palette label.row+label.row{margin-top:3px}
 @media(max-width:700px){#palette .grid:has(.tile){gap:6px}#title{border:0}#palette input[type=checkbox]{width:20px!important;height:20px!important}}
+/* Wide drag targets, paired with a precision entry. */
+.grid:has(>.parameter){display:grid;grid-template-columns:1fr;gap:7px}
+.parameter .row label{font-weight:550}
+.parameter .row input[type=number]{width:92px;min-height:30px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums;background:#f4f8f7;color:#075a50}
+.parameter input[type=range], label input[type=range]{padding:0;min-height:29px;display:block;cursor:ew-resize;touch-action:pan-y;margin:0;width:100%;background:transparent;accent-color:#087b68}
+.parameter input:disabled{opacity:.65;cursor:default}
+.find{position:sticky;top:-16px;background:white;z-index:1;display:grid;gap:8px;padding:12px 0;margin-top:-12px}
+.find input,.find select{height:39px}
+#matches h3{display:flex;align-items:center;justify-content:space-between}
+#matches h3 small{font-weight:500}
+#traceNow{padding:8px 12px;background:#07675b;color:white}
+#traceNow:hover{background:#174c44}
+#rayProgress{accent-color:#07675b}
+#palette:has(.find) [data-do=import]{position:sticky;bottom:-10px;box-shadow:0 1px 8px #182d3920}
+@media(max-width:1140px){.find{top:-13px}}
+@media(max-width:700px){.find{grid-template-columns:1fr 1fr;top:-12px}.float button[data-view]{padding:5px 8px}#traceNow{padding:7px 9px}#traceNow svg{display:none}#modes .row{gap:5px}.parameter input[type=range]{min-height:34px}}
+@media(max-width:355px){.float button[data-view]{padding:5px 5px}}
